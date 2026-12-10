@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>星语 · 生日夜</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;500&family=Long+Cang&family=Cormorant+Garamond:ital@1&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#050510;
+    font-family:'Noto Serif SC', serif; color:#e8e2d4;
+    -webkit-user-select:none; user-select:none; }
+  #gl, #fx { position:fixed; inset:0; width:100%; height:100%; }
+  #fx { pointer-events:none; z-index:5; }
+  #gl { z-index:1; }
+
+  /* ---------- 序章 & 文案层 ---------- */
+  .overlay { position:fixed; inset:0; z-index:10; display:flex;
+    flex-direction:column; align-items:center; justify-content:center;
+    pointer-events:none; text-align:center; }
+  .line { font-size:clamp(20px,3.4vw,34px); font-weight:300; letter-spacing:.45em;
+    text-indent:.45em; opacity:0; color:#e8e2d4;
+    text-shadow:0 0 24px rgba(255,220,160,.35); }
+  .sub { margin-top:2.2em; font-size:14px; letter-spacing:.35em; text-indent:.35em;
+    opacity:0; color:#9a93a8; }
+  .en { font-family:'Cormorant Garamond', serif; font-style:italic;
+    letter-spacing:.2em; color:#8f88a0; }
+
+  /* ---------- 提示 ---------- */
+  #hint { position:fixed; bottom:4.5%; left:50%; transform:translateX(-50%);
+    z-index:10; font-size:13px; letter-spacing:.3em; text-indent:.3em;
+    color:#8f88a0; opacity:0; transition:opacity 1s; pointer-events:none;
+    text-shadow:0 0 12px rgba(0,0,0,.8); white-space:nowrap; }
+  #chapter { position:fixed; top:5%; left:50%; transform:translateX(-50%);
+    z-index:10; font-size:13px; letter-spacing:.5em; text-indent:.5em;
+    color:#7d7690; opacity:0; transition:opacity 1.5s; pointer-events:none; }
+
+  /* ---------- 指尖光标 ---------- */
+  #cursor { position:fixed; z-index:20; width:18px; height:18px; border-radius:50%;
+    pointer-events:none; transform:translate(-50%,-50%);
+    background:radial-gradient(circle,#fff8e7 0%,rgba(255,214,150,.85) 35%,rgba(255,190,120,0) 70%);
+    filter:drop-shadow(0 0 10px rgba(255,214,150,.9));
+    opacity:0; transition:opacity .4s; }
+  #cursor.hovering { width:30px; height:30px;
+    background:radial-gradient(circle,#fff 0%,rgba(255,224,170,.95) 40%,rgba(255,190,120,0) 75%); }
+
+  /* ---------- 宝丽来卡片 ---------- */
+  #polaroid-layer { position:fixed; inset:0; z-index:15; pointer-events:none;
+    display:flex; align-items:center; justify-content:center; }
+  .polaroid { position:absolute; background:#f7f4ee; padding:14px 14px 0;
+    box-shadow:0 18px 60px rgba(0,0,0,.65), 0 0 0 1px rgba(210,200,180,.4);
+    transform-origin:center; opacity:0; }
+  .polaroid img { display:block; width:min(60vw,340px); height:auto;
+    filter:saturate(.95); }
+  .polaroid .cap { font-family:'Long Cang', cursive; font-size:22px;
+    color:#4a4238; text-align:center; padding:10px 0 14px; letter-spacing:.1em; }
+  .polaroid .yr { position:absolute; top:-26px; right:6px;
+    font-family:'Cormorant Garamond',serif; font-style:italic;
+    color:#cfc4ae; font-size:15px; letter-spacing:.15em;
+    text-shadow:0 0 8px rgba(0,0,0,.9); }
+  .polaroid .poem { position:absolute; left:50%; transform:translateX(-50%);
+    bottom:-64px; width:200%; text-align:center;
+    font-family:'Noto Serif SC',serif; font-size:17px; font-weight:300;
+    letter-spacing:.4em; text-indent:.4em; color:#e8e2d4;
+    text-shadow:0 0 16px rgba(255,220,160,.4); white-space:nowrap; }
+
+  /* ---------- 控制按钮 ---------- */
+  .btn { position:fixed; z-index:30; background:none; cursor:pointer;
+    border:1px solid rgba(200,190,220,.25); color:#b7aec6;
+    font-family:'Noto Serif SC',serif; font-size:12px; letter-spacing:.25em;
+    padding:8px 16px 8px 19px; border-radius:999px; transition:.3s;
+    backdrop-filter:blur(4px); }
+  .btn:hover { border-color:rgba(255,220,160,.6); color:#ffe9c4; }
+  #soundBtn { top:20px; right:20px; }
+  #nextBtn { bottom:20px; left:20px; opacity:0; pointer-events:none; }
+  #nextBtn.show { opacity:1; pointer-events:auto; }
+  #wishBtn { bottom:210px; right:20px; opacity:0; pointer-events:none;
+    border-color:rgba(255,214,150,.45); color:#ffe9c4; font-size:14px; }
+  #wishBtn.show { opacity:1; pointer-events:auto;
+    animation:breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { box-shadow:0 0 18px rgba(255,214,150,.35); } }
+
+  /* ---------- 照片星年份标注 ---------- */
+  .starLabel { position:fixed; z-index:9; transform:translate(-50%,0);
+    font-family:'Cormorant Garamond',serif; font-style:italic; font-size:13px;
+    letter-spacing:.18em; color:#cfc4ae; text-shadow:0 0 8px rgba(0,0,0,.9);
+    pointer-events:none; opacity:0; transition:opacity 1s; }
+
+  /* ---------- 摄像头小窗 ---------- */
+  #camWrap { position:fixed; right:16px; bottom:16px; z-index:25; width:150px;
+    border-radius:10px; overflow:hidden; opacity:0; transition:opacity 1s;
+    box-shadow:0 4px 24px rgba(0,0,0,.5); border:1px solid rgba(200,190,220,.2); }
+  #camWrap.on { opacity:.55; }
+  #cam { width:100%; display:block; transform:scaleX(-1); }
+  #camTag { position:absolute; bottom:4px; left:0; right:0; text-align:center;
+    font-size:10px; letter-spacing:.2em; color:#cfc4ae; }
+
+  /* ---------- 终章 ---------- */
+  #wish { z-index:12; background:radial-gradient(ellipse 70% 55% at 50% 50%, rgba(5,5,18,.82) 0%, rgba(5,5,18,.4) 55%, transparent 100%); }
+  #wish .big { font-size:clamp(34px,7vw,72px); font-weight:300;
+    letter-spacing:.35em; text-indent:.35em; opacity:0;
+    background:linear-gradient(120deg,#fff5e0,#ffd9a0 40%,#e8c8ff 75%,#fff5e0);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 30px rgba(255,214,150,.35)); }
+  #wish .name { margin-top:1.4em; font-family:'Long Cang',cursive;
+    font-size:clamp(24px,4vw,40px); color:#ffd9a0; opacity:0; letter-spacing:.15em; }
+  #wish .bless { margin-top:2em; font-size:15px; letter-spacing:.35em;
+    text-indent:.35em; color:#9a93a8; opacity:0; }
+
+  #fallbackTip { position:fixed; top:20px; left:20px; z-index:30; font-size:12px;
+    color:#7d7690; letter-spacing:.15em; display:none; max-width:260px; line-height:1.9; }
+</style>
+</head>
+<body>
+
+<canvas id="gl"></canvas>
+<canvas id="fx"></canvas>
+
+<!-- 序章 -->
+<div class="overlay" id="intro">
+  <div class="line" id="introL1">今晚的星星</div>
+  <div class="line" id="introL2" style="margin-top:1.2em">只为你亮</div>
+  <div class="sub en" id="introSub">— the stars tonight shine only for you —</div>
+</div>
+
+<!-- 时光章节提示 -->
+<div class="overlay" id="timeTitle" style="justify-content:flex-start; padding-top:12%;">
+  <div class="line" id="timeL1" style="font-size:clamp(18px,2.6vw,28px)">这条河，原来是时光</div>
+</div>
+
+<!-- 终章 -->
+<div class="overlay" id="wish" style="display:none">
+  <div class="big" id="wishBig">生日快乐</div>
+  <div class="name" id="wishName"></div>
+  <div class="bless" id="wishBless">您陪我长大 · 我陪您看这满城星光</div>
+</div>
+
+<div id="chapter"></div>
+<div id="hint"></div>
+<div id="cursor"></div>
+<div id="polaroid-layer"></div>
+
+<div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camTag">手势已连接</div></div>
+<div id="fallbackTip">未检测到摄像头，已切换鼠标模式：<br>移动 = 指尖星光 · 点击 = 炸开/聚拢 · 滚轮或 ←→ = 翻照片 · 双击 = 许愿</div>
+
+<button class="btn" id="soundBtn">♪ 声音 关</button>
+<button class="btn" id="nextBtn">继续 ↓</button>
+<button class="btn" id="wishBtn">✨ 许愿</button>
+<div id="starLabels"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.min.js"></script>
+<script>
+/* =====================================================================
+   星语 · 生日夜
+   章节：INTRO 序章 → GALAXY 星河 → TIME 时光 → MORPH 转场 → WISH 许愿
+   ===================================================================== */
+const Q = new URLSearchParams(location.search);
+const TO_NAME = Q.get('to') || '';
+
+const PHOTOS = [
+  { src:'assets/photo1.jpg', year:'十余年前', poem:'故事，从这里开始。' },
+  { src:'assets/photo2.jpg', year:'十余年前', poem:'那时的风，还记得吗。' },
+  { src:'assets/photo3.jpg', year:'2025 · 夏',  poem:'人间烟火气，最抚凡人心。' },
+  { src:'assets/photo4.jpg', year:'2025 · 长安', poem:'千年古都，常来长安。' },
+  { src:'assets/photo5.jpg', year:'2025 · 长安', poem:'你在的地方，就是家。' },
+  { src:'assets/photo6.jpg', year:'2025 · 夏末', poem:'岁月静好，不过如此。' },
+  { src:'assets/photo7.jpg', year:'2025',       poem:'山河远阔，未来可期。' },
+];
+
+let scene = 'INTRO';   // INTRO | GALAXY | TIME | MORPH | WISH
+const clock = new THREE.Clock();
+
+/* ================= 渲染器 / 场景 ================= */
+const renderer = new THREE.WebGLRenderer({ canvas:document.getElementById('gl'), antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+const glScene = new THREE.Scene();
+const camera3 = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 100);
+camera3.position.set(0, 0, 7);
+
+/* ================= 银河粒子 ================= */
+const GALAXY_N = 30000;
+const galaxy = (() => {
+  const pos = new Float32Array(GALAXY_N*3);
+  const col = new Float32Array(GALAXY_N*3);
+  const size = new Float32Array(GALAXY_N);
+  const heart = new Float32Array(GALAXY_N*3);
+  const palette = [ [1,.88,.62], [1,1,1], [1,.75,.8], [.7,.8,1] ]; // 暖金/白/玫瑰粉/冷蓝
+  for (let i=0;i<GALAXY_N;i++){
+    if (i % 4 === 3){
+      // 25% 环境星尘：均匀散布，填满深空
+      const rr = 2 + Math.random()*7;
+      const th = Math.random()*Math.PI*2, ph = Math.acos(2*Math.random()-1);
+      pos[i*3]   = rr*Math.sin(ph)*Math.cos(th);
+      pos[i*3+1] = rr*Math.cos(ph)*.6;
+      pos[i*3+2] = rr*Math.sin(ph)*Math.sin(th);
+    } else {
+      // 旋涡银盘
+      const r = Math.pow(Math.random(), .6) * 6.2 + .2;
+      const arm = (i%3) * (Math.PI*2/3);
+      const a = arm + r*.85 + (Math.random()-.5)*1.1;
+      pos[i*3]   = Math.cos(a)*r + (Math.random()-.5)*.6;
+      pos[i*3+1] = (Math.random()-.5)*(.9/(r*.5+.4));
+      pos[i*3+2] = Math.sin(a)*r + (Math.random()-.5)*.6;
+    }
+    const c = palette[Math.random()<.55?0:(Math.random()<.55?1:(Math.random()<.6?2:3))];
+    col.set([c[0],c[1],c[2]], i*3);
+    size[i] = Math.random()*1.3 + .35;
+    // 心形目标（16 参数方程）
+    const t = Math.random()*Math.PI*2;
+    const hx = 16*Math.pow(Math.sin(t),3);
+    const hy = 13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+    const s = .16;
+    heart[i*3]   = hx*s + (Math.random()-.5)*.12;
+    heart[i*3+1] = hy*s + (Math.random()-.5)*.12 - .3;
+    heart[i*3+2] = (Math.random()-.5)*.6;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  g.setAttribute('aColor',   new THREE.BufferAttribute(col,3));
+  g.setAttribute('aSize',    new THREE.BufferAttribute(size,1));
+  g.setAttribute('aHeart',   new THREE.BufferAttribute(heart,3));
+  const mat = new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    uniforms:{ uTime:{value:0}, uSpread:{value:1}, uGather:{value:0}, uDim:{value:1}, uSize:{value:1} },
+    vertexShader:`
+      attribute vec3 aColor; attribute float aSize; attribute vec3 aHeart;
+      uniform float uTime,uSpread,uGather,uSize;
+      varying vec3 vC; varying float vTw;
+      void main(){
+        vec3 p = mix(position*uSpread, aHeart, uGather);
+        float tw = .65 + .35*sin(uTime*2.0 + position.x*12.0 + position.y*7.0);
+        vTw = tw; vC = aColor;
+        vec4 mv = modelViewMatrix * vec4(p,1.0);
+        gl_PointSize = aSize * tw * uSize * (24.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader:`
+      varying vec3 vC; varying float vTw; uniform float uDim;
+      void main(){
+        float d = length(gl_PointCoord - .5);
+        float a = smoothstep(.5, .05, d);
+        a *= a;
+        gl_FragColor = vec4(vC, a * vTw * uDim);
+      }`
+  });
+  const pts = new THREE.Points(g, mat);
+  pts.rotation.x = .62;   // 盘面倾向镜头，铺满视野
+  glScene.add(pts);
+  return pts;
+})();
+
+/* ================= 照片星（TIME 章节） ================= */
+function glowTexture(){
+  const c = document.createElement('canvas'); c.width=c.height=128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,246,224,1)');
+  g.addColorStop(.25,'rgba(255,220,160,.85)');
+  g.addColorStop(.6,'rgba(255,190,120,.18)');
+  g.addColorStop(1,'rgba(255,190,120,0)');
+  x.fillStyle=g; x.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+}
+const photoStars = [];
+const STAR_POS = [
+  [-2.6, 1.1,-.5],[-1.2, 2.0,-1.2],[.2, 1.3,-.8],[1.6, 2.1,-1.4],
+  [2.8, .9,-.6],[-1.8,-.2,-1.0],[1.1,.1,-.9],
+];
+{
+  const tex = glowTexture();
+  STAR_POS.forEach((p,i)=>{
+    const m = new THREE.SpriteMaterial({ map:tex, transparent:true, opacity:0,
+      blending:THREE.AdditiveBlending, depthWrite:false });
+    const s = new THREE.Sprite(m);
+    s.position.set(...p);
+    s.scale.setScalar(.001);
+    s.userData = { index:i, phase:Math.random()*Math.PI*2 };
+    glScene.add(s);
+    photoStars.push(s);
+    // 年份标注 DOM
+    const lb = document.createElement('div');
+    lb.className='starLabel';
+    lb.textContent = PHOTOS[i].year;
+    document.getElementById('starLabels').appendChild(lb);
+    s.userData.label = lb;
+  });
+}
+
+/* ================= 转场粒子（MORPH） ================= */
+const MORPH_N = 12000;
+let morphPts, morphMat;
+function buildMorph(){
+  const g = new THREE.BufferGeometry();
+  const start = new Float32Array(MORPH_N*3);
+  const t1 = new Float32Array(MORPH_N*3);
+  const t2 = new Float32Array(MORPH_N*3);
+  const delay = new Float32Array(MORPH_N);
+  for (let i=0;i<MORPH_N;i++){
+    start.set([(Math.random()-.5)*10,(Math.random()-.5)*7,(Math.random()-.5)*6], i*3);
+    delay[i] = Math.random()*.35;
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(start,3));
+  g.setAttribute('aT1', new THREE.BufferAttribute(t1,3));
+  g.setAttribute('aT2', new THREE.BufferAttribute(t2,3));
+  g.setAttribute('aDelay', new THREE.BufferAttribute(delay,1));
+  morphMat = new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    uniforms:{ uP1:{value:0}, uP2:{value:0}, uTime:{value:0}, uFade:{value:1} },
+    vertexShader:`
+      attribute vec3 aT1; attribute vec3 aT2; attribute float aDelay;
+      uniform float uP1,uP2,uTime;
+      varying float vA;
+      float ease(float t){ return t<.5 ? 2.*t*t : 1.-pow(-2.*t+2.,2.)/2.; }
+      void main(){
+        float e1 = ease(clamp((uP1-aDelay)/(1.-aDelay),0.,1.));
+        float e2 = ease(clamp((uP2-aDelay)/(1.-aDelay),0.,1.));
+        vec3 p = mix(mix(position,aT1,e1), aT2, e2);
+        p.y += sin(uTime*1.5 + aDelay*40.)*.02;
+        vA = .55 + .45*sin(uTime*3. + aDelay*90.);
+        vec4 mv = modelViewMatrix * vec4(p,1.);
+        gl_PointSize = 3.4 * (24.0/-mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader:`
+      varying float vA; uniform float uFade;
+      void main(){
+        float d = length(gl_PointCoord-.5);
+        float a = smoothstep(.5,.05,d); a*=a;
+        gl_FragColor = vec4(1.,.9,.7, a*vA*uFade);
+      }`
+  });
+  morphPts = new THREE.Points(g, morphMat);
+  morphPts.visible = false;
+  glScene.add(morphPts);
+}
+buildMorph();
+
+/* 采样图片/文字 → 粒子目标点 */
+function sampleToTargets(drawFn, count, scale){
+  const S = 140;
+  const c = document.createElement('canvas'); c.width=S; c.height=S*1.25;
+  const x = c.getContext('2d');
+  x.fillStyle='#000'; x.fillRect(0,0,c.width,c.height);
+  drawFn(x, c.width, c.height);
+  const data = x.getImageData(0,0,c.width,c.height).data;
+  const pts = [];
+  for (let py=0; py<c.height; py+=2) for (let px=0; px<c.width; px+=2){
+    const l = data[(py*c.width+px)*4];
+    if (l > 70) pts.push([(px-c.width/2)*scale, (c.height/2-py)*scale, (Math.random()-.5)*.25]);
+  }
+  // 随机取 count 个（循环补满）
+  const out = new Float32Array(count*3);
+  if (pts.length===0) return out;
+  for (let i=0;i<count;i++){
+    const p = pts[(Math.random()*pts.length)|0];
+    out.set(p, i*3);
+  }
+  return out;
+}
+
+/* ================= 2D 特效层：指尖拖尾 / 流星 ================= */
+const fx = document.getElementById('fx');
+const fxCtx = fx.getContext('2d');
+function sizeFx(){ fx.width=innerWidth*devicePixelRatio; fx.height=innerHeight*devicePixelRatio;
+  fxCtx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); }
+sizeFx();
+const sparks = [];   // 指尖星光拖尾
+const meteors = [];  // 流星
+function addSpark(x,y){
+  sparks.push({ x,y, vx:(Math.random()-.5)*1.2, vy:(Math.random()-.5)*1.2-.4,
+    life:1, size:Math.random()*2.4+.8,
+    hue: Math.random()<.7 ? '255,220,160' : '230,200,255' });
+}
+function meteorShower(n=8){
+  for (let i=0;i<n;i++) setTimeout(()=>{
+    meteors.push({ x:Math.random()*innerWidth*.8+innerWidth*.1, y:-30,
+      vx:-(3+Math.random()*3), vy:6+Math.random()*4, life:1 });
+  }, i*160);
+}
+let nextAmbientMeteor = 5;  // 环境流星计时（秒）
+function drawFx(dt){
+  fxCtx.clearRect(0,0,innerWidth,innerHeight);
+  for (let i=sparks.length-1;i>=0;i--){
+    const s = sparks[i];
+    s.x+=s.vx; s.y+=s.vy; s.vy+=.015; s.life-=dt*1.4;
+    if (s.life<=0){ sparks.splice(i,1); continue; }
+    fxCtx.beginPath();
+    fxCtx.fillStyle=`rgba(${s.hue},${s.life*.9})`;
+    fxCtx.shadowColor=`rgba(${s.hue},.8)`; fxCtx.shadowBlur=8;
+    fxCtx.arc(s.x,s.y,s.size*s.life,0,7); fxCtx.fill();
+  }
+  fxCtx.shadowBlur=0;
+  for (let i=meteors.length-1;i>=0;i--){
+    const m = meteors[i];
+    m.x+=m.vx; m.y+=m.vy; m.life-=dt*.5;
+    if (m.life<=0 || m.y>innerHeight+60){ meteors.splice(i,1); continue; }
+    const g = fxCtx.createLinearGradient(m.x,m.y,m.x+m.vx*14,m.y+m.vy*14);
+    g.addColorStop(0,`rgba(255,246,224,${m.life})`);
+    g.addColorStop(1,'rgba(255,246,224,0)');
+    fxCtx.strokeStyle=g; fxCtx.lineWidth=2;
+    fxCtx.beginPath(); fxCtx.moveTo(m.x,m.y); fxCtx.lineTo(m.x+m.vx*14,m.y+m.vy*14); fxCtx.stroke();
+  }
+}
+
+/* ================= 声音（WebAudio 八音盒） ================= */
+let audioCtx=null, soundOn=false;
+function note(freq, t, dur, vol=.16){
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+  o.frequency.value=freq; o.type='sine';
+  o2.frequency.value=freq*3; o2.type='sine';
+  g2.gain.value=vol*.12;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.0001, t+dur);
+  g2.gain.setValueAtTime(vol*.12, t);
+  g2.gain.exponentialRampToValueAtTime(.0001, t+dur*.6);
+  o.connect(g).connect(audioCtx.destination);
+  o2.connect(g2).connect(audioCtx.destination);
+  o.start(t); o.stop(t+dur); o2.start(t); o2.stop(t+dur);
+}
+const N = { G4:392, A4:440, B4:493.88, C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99 };
+const MELODY = [
+  [N.G4,.75],[N.G4,.25],[N.A4,1],[N.G4,1],[N.C5,1],[N.B4,1.9],
+  [N.G4,.75],[N.G4,.25],[N.A4,1],[N.G4,1],[N.D5,1],[N.C5,1.9],
+  [N.G4,.75],[N.G4,.25],[N.G5,1],[N.E5,1],[N.C5,1],[N.B4,1],[N.A4,1.9],
+  [N.F5,.75],[N.F5,.25],[N.E5,1],[N.C5,1],[N.D5,1],[N.C5,2.2],
+];
+let melodyTimer=null;
+function playBirthday(){
+  if (!audioCtx) return;
+  stopMelody();
+  let t = audioCtx.currentTime + .1;
+  const beat = .5;
+  const schedule = () => {
+    let tt = t;
+    MELODY.forEach(([f,d])=>{ note(f, tt, Math.max(d*beat*1.6,.6)); tt += d*beat; });
+    return tt;
+  };
+  const end = schedule();
+  const total = (end - t) * 1000;
+  melodyTimer = setTimeout(function loop(){
+    t = audioCtx.currentTime + .1;
+    const e = schedule();
+    melodyTimer = setTimeout(loop, (e-t)*1000);
+  }, total);
+}
+function stopMelody(){ if (melodyTimer){ clearTimeout(melodyTimer); melodyTimer=null; } }
+const soundBtn = document.getElementById('soundBtn');
+soundBtn.onclick = () => {
+  if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  soundOn = !soundOn;
+  soundBtn.textContent = soundOn ? '♪ 声音 开' : '♪ 声音 关';
+  if (soundOn && scene==='WISH') playBirthday();
+  if (!soundOn) stopMelody();
+};
+
+/* ================= 手势识别 ================= */
+const cursorEl = document.getElementById('cursor');
+const cursor = { x:innerWidth/2, y:innerHeight/2, active:false, prevX:null };
+let lastGesture = '', gestureCd = 0, twoHandsT = 0, swipeVel = 0, lastSwipeT = 0;
+let handMode = false;
+let targetStarSize = 1;   // 手越近星星越大（目标值，主循环里平滑逼近）
+
+function countExtended(lm){
+  // 简单判定：四指指尖 y 高于对应指根（镜像后画面坐标系无关，用向量距离）
+  let n = 0;
+  const pairs = [[8,5],[12,9],[16,13],[20,17]]; // 指尖, 指根
+  pairs.forEach(([tip, base])=>{
+    const dT = Math.hypot(lm[tip].x-lm[0].x, lm[tip].y-lm[0].y);
+    const dB = Math.hypot(lm[base].x-lm[0].x, lm[base].y-lm[0].y);
+    if (dT > dB*1.25) n++;
+  });
+  return n; // 0=握拳 4=张开
+}
+function isVictory(lm){
+  const ext = (t,b)=> Math.hypot(lm[t].x-lm[0].x,lm[t].y-lm[0].y) > Math.hypot(lm[b].x-lm[0].x,lm[b].y-lm[0].y)*1.25;
+  return ext(8,5)&&ext(12,9)&&!ext(16,13)&&!ext(20,17);
+}
+
+function onHandResults(res){
+  const lms = res.multiHandLandmarks || [];
+  if (lms.length===0){ cursor.active=false; cursorEl.style.opacity=0; return; }
+  const lm = lms[0];
+  // 手掌在画面中的尺寸 → 距离远近 → 星星大小（0.75x ~ 2.4x）
+  const handScale = Math.hypot(lm[0].x-lm[9].x, lm[0].y-lm[9].y);
+  targetStarSize = Math.min(2.4, Math.max(.75, (handScale-.07)/.22*1.65+.75));
+  const x = (1-lm[8].x)*innerWidth, y = lm[8].y*innerHeight;
+  // 平滑
+  cursor.x += (x-cursor.x)*.45; cursor.y += (y-cursor.y)*.45;
+  cursor.active = true;
+  cursorEl.style.opacity=1;
+  cursorEl.style.left=cursor.x+'px'; cursorEl.style.top=cursor.y+'px';
+  if (scene==='GALAXY'||scene==='TIME') for(let i=0;i<2;i++) addSpark(cursor.x,cursor.y);
+
+  const ext = countExtended(lm);
+  const now = performance.now();
+
+  // 挥动检测（翻照片）
+  if (cursor.prevX!==null && ext>=3){
+    swipeVel = swipeVel*.7 + (cursor.x-cursor.prevX)*.3;
+    if (Math.abs(swipeVel)>14 && now-lastSwipeT>600 && scene==='TIME' && polaroidShown){
+      nextPhoto(swipeVel>0?1:-1);
+      lastSwipeT=now; swipeVel=0;
+    }
+  }
+  cursor.prevX = cursor.x;
+
+  if (now < gestureCd) return;
+
+  if (scene==='GALAXY'){
+    if (ext>=4 && lastGesture!=='open'){
+      lastGesture='open'; gestureCd=now+900;
+      gsap.to(galaxy.material.uniforms.uSpread,{ value:1.7, duration:2.2, ease:'elastic.out(1,.5)' });
+      gsap.to(galaxy.material.uniforms.uGather,{ value:0, duration:1 });
+      hint('握拳 ✊ 星光聚成一颗心');
+    } else if (ext===0 && lastGesture!=='fist'){
+      lastGesture='fist'; gestureCd=now+900;
+      gsap.to(galaxy.material.uniforms.uGather,{ value:1, duration:2.4, ease:'power2.inOut' });
+      gsap.to(galaxy.material.uniforms.uSpread,{ value:1, duration:1.5 });
+      hint('张开手掌 🖐 银河为你炸开');
+    } else if (isVictory(lm)){
+      gestureCd=now+2000; meteorShower(10);
+    } else if (ext>=1&&ext<=3) lastGesture='';
+  }
+
+  // 双手合十（食指指尖靠近）→ 许愿
+  if (lms.length===2 && (scene==='TIME'&&allPhotosSeen() || scene==='WISH')){
+    const d = Math.hypot(lms[0][8].x-lms[1][8].x, lms[0][8].y-lms[1][8].y);
+    if (d<.22){
+      twoHandsT += 1;
+      if (twoHandsT>12){   // 持续约 0.4s
+        twoHandsT=0;
+        if (scene==='TIME') startMorph();
+        else if (scene==='WISH') triggerWish();
+      }
+    } else twoHandsT=0;
+  }
+}
+
+async function initHands(){
+  try{
+    const hands = new Hands({ locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}` });
+    hands.setOptions({ maxNumHands:2, modelComplexity:1, minDetectionConfidence:.6, minTrackingConfidence:.5 });
+    hands.onResults(onHandResults);
+    const video = document.getElementById('cam');
+    const cam = new Camera(video, {
+      onFrame: async()=>{ await hands.send({ image:video }); },
+      width:320, height:240
+    });
+    await cam.start();
+    handMode = true;
+    document.getElementById('camWrap').classList.add('on');
+  }catch(e){
+    console.warn('camera unavailable, mouse fallback', e);
+    document.getElementById('fallbackTip').style.display='block';
+  }
+}
+
+/* ---- 鼠标降级 ---- */
+addEventListener('mousemove', e=>{
+  if (handMode) return;
+  cursor.x=e.clientX; cursor.y=e.clientY; cursor.active=true;
+  cursorEl.style.opacity=1;
+  cursorEl.style.left=cursor.x+'px'; cursorEl.style.top=cursor.y+'px';
+  if (scene==='GALAXY'||scene==='TIME') for(let i=0;i<2;i++) addSpark(cursor.x,cursor.y);
+});
+let mouseToggle=false;
+addEventListener('click', e=>{
+  if (handMode || e.target.closest('.btn')) return;
+  if (scene==='GALAXY'){
+    mouseToggle=!mouseToggle;
+    gsap.to(galaxy.material.uniforms.uSpread,{ value:mouseToggle?1.7:1, duration:2, ease:'power2.out' });
+    gsap.to(galaxy.material.uniforms.uGather,{ value:mouseToggle?0:1, duration:2, ease:'power2.inOut' });
+  } else if (scene==='TIME' && !polaroidShown){
+    // 点击最近的照片星
+    const s = nearestStar(cursor.x, cursor.y);
+    if (s && s.dist<120) openPolaroid(s.star.userData.index);
+  }
+});
+addEventListener('dblclick', ()=>{
+  if (handMode) return;
+  if (scene==='TIME' && allPhotosSeen()) startMorph();
+  else if (scene==='WISH') triggerWish();
+});
+addEventListener('wheel', e=>{
+  if (!handMode && scene==='TIME' && polaroidShown) nextPhoto(e.deltaY>0?1:-1);
+  // 鼠标模式：星河章滚轮缩放星光大小
+  if (!handMode && scene==='GALAXY' && !polaroidShown)
+    targetStarSize = Math.min(2.4, Math.max(.6, targetStarSize + (e.deltaY<0?.15:-.15)));
+});
+addEventListener('keydown', e=>{
+  if (scene==='TIME' && polaroidShown && (e.key==='ArrowRight'||e.key==='ArrowLeft'))
+    nextPhoto(e.key==='ArrowRight'?1:-1);
+});
+
+/* ================= TIME 章节：宝丽来 ================= */
+const layer = document.getElementById('polaroid-layer');
+let polaroidShown=false, curPhoto=-1;
+const seenPhotos = new Set();
+const allPhotosSeen = ()=> seenPhotos.size>=PHOTOS.length;
+
+function nearestStar(x,y){
+  let best=null;
+  photoStars.forEach(s=>{
+    if (seenPhotos.has(s.userData.index) && false) return;
+    const v = s.position.clone().project(camera3);
+    const sx=(v.x+1)/2*innerWidth, sy=(1-v.y)/2*innerHeight;
+    const d = Math.hypot(sx-x, sy-y);
+    if (!best||d<best.dist) best={ star:s, dist:d };
+  });
+  return best;
+}
+
+function openPolaroid(i, dir=0){
+  if (i<0||i>=PHOTOS.length) return;
+  const old = layer.querySelector('.polaroid');
+  if (old){
+    gsap.to(old, { x:(dir||1)*-160, opacity:0, scale:.7, rotation:-8, duration:.5,
+      ease:'power2.in', onComplete:()=>old.remove() });
+  }
+  curPhoto=i; seenPhotos.add(i);
+  const p = PHOTOS[i];
+  const card = document.createElement('div');
+  card.className='polaroid';
+  card.style.transform=`rotate(${(i%2? -1:1)*(1.5+i%3)}deg)`;
+  card.innerHTML = `<div class="yr">${p.year}</div>
+    <img src="${p.src}" alt="">
+    <div class="cap">${p.poem.replace(/[。，]/g,'')}</div>
+    <div class="poem">${p.poem}</div>`;
+  layer.appendChild(card);
+  polaroidShown=true;
+  const rot = (i%2? -1:1)*(1.5+i%3);
+  gsap.fromTo(card,
+    { scale:.05, opacity:0, rotation:rot+30, filter:'brightness(3)' },
+    { scale:1, opacity:1, rotation:rot, filter:'brightness(1)', duration:1.1, ease:'back.out(1.4)' });
+  gsap.fromTo(card.querySelector('.poem'), {opacity:0},{ opacity:1, duration:1.4, delay:.5 });
+  hideHint();
+  if (allPhotosSeen()){
+    wishBtn.classList.add('show');
+    setTimeout(()=> hint(handMode?'双手指尖相碰 🤲 或点右下角「许愿」':'双击屏幕 / 点右下角「许愿」'), 1200);
+  } else {
+    setTimeout(()=> hint(handMode?'左右挥手 · 翻一页星光':'滚轮 / ← → · 翻一页星光'), 1400);
+  }
+}
+function nextPhoto(dir){
+  let i = curPhoto;
+  for (let k=0;k<PHOTOS.length;k++){
+    i = (i+dir+PHOTOS.length)%PHOTOS.length;
+    if (!seenPhotos.has(i) || allPhotosSeen()) break;
+  }
+  openPolaroid(i, dir);
+}
+
+/* ================= 章节流转 ================= */
+const hintEl = document.getElementById('hint');
+let hintTimer=null;
+function hint(t){ hintEl.textContent=t; hintEl.style.opacity=1;
+  clearTimeout(hintTimer); hintTimer=setTimeout(hideHint, 5000); }
+function hideHint(){ hintEl.style.opacity=0; }
+const chapterEl = document.getElementById('chapter');
+function chapter(t){ chapterEl.textContent=t; chapterEl.style.opacity=1;
+  setTimeout(()=>chapterEl.style.opacity=0, 4200); }
+
+const nextBtn = document.getElementById('nextBtn');
+const wishBtn = document.getElementById('wishBtn');
+wishBtn.onclick = ()=>{
+  if (scene==='TIME') startMorph();
+  else if (scene==='WISH') triggerWish();
+};
+nextBtn.onclick = ()=>{
+  if (scene==='GALAXY') enterTime();
+  else if (scene==='TIME' && allPhotosSeen()) startMorph();
+};
+
+/* 序章 */
+function playIntro(){
+  const tl = gsap.timeline();
+  tl.to('#introL1',{ opacity:1, duration:2.2, ease:'power2.out' }, .8)
+    .to('#introL2',{ opacity:1, duration:2.2 }, '-=1.2')
+    .to('#introSub',{ opacity:.8, duration:1.6 }, '-=1')
+    .to(['#introL1','#introL2','#introSub'],{ opacity:0, duration:1.8, delay:1.6 })
+    .add(()=>{ document.getElementById('intro').style.display='none'; enterGalaxy(); });
+}
+function enterGalaxy(){
+  scene='GALAXY';
+  chapter('第一章 · 星河');
+  gsap.fromTo(galaxy.material.uniforms.uDim,{value:0},{ value:1, duration:3 });
+  hint(handMode?'伸出手指点亮星空 · 手贴近屏幕星星变大':'移动鼠标点亮星空 · 滚轮缩放星光');
+  nextBtn.classList.add('show');
+  nextBtn.textContent='进入时光 →';
+}
+function enterTime(){
+  scene='TIME';
+  nextBtn.classList.remove('show');
+  chapter('第三章 · 时光');
+  // 银河变暗、相机推进
+  gsap.to(galaxy.material.uniforms.uDim,{ value:.25, duration:2.5 });
+  gsap.to(galaxy.material.uniforms.uGather,{ value:0, duration:1.5 });
+  gsap.to(galaxy.material.uniforms.uSpread,{ value:1, duration:1.5 });
+  gsap.to(camera3.position,{ z:5.2, duration:3, ease:'power2.inOut' });
+  // 照片星亮起
+  photoStars.forEach((s,i)=>{
+    gsap.to(s.material,{ opacity:1, duration:1.6, delay:.8+i*.35 });
+    gsap.to(s.scale,{ x:.7, y:.7, z:.7, duration:1.6, delay:.8+i*.35, ease:'back.out(2)' });
+  });
+  const tl = gsap.timeline({ delay:1 });
+  tl.to('#timeL1',{ opacity:1, duration:2 })
+    .to('#timeL1',{ opacity:0, duration:1.5, delay:1.8 })
+    .add(()=>{
+      document.getElementById('timeTitle').style.display='none';
+      hint(handMode?'指尖轻触最亮的星 · 停留片刻':'点击最亮的星');
+    });
+}
+function startMorph(){
+  if (scene==='MORPH') return;
+  scene='MORPH';
+  chapter('终章前奏');
+  hideHint(); nextBtn.classList.remove('show'); wishBtn.classList.remove('show');
+  // 收起卡片
+  const old = layer.querySelector('.polaroid');
+  if (old) gsap.to(old,{ scale:.05, opacity:0, filter:'brightness(4)', duration:1,
+    ease:'power2.in', onComplete:()=>old.remove() });
+  polaroidShown=false;
+  photoStars.forEach(s=> gsap.to(s.material,{ opacity:0, duration:1 }));
+
+  // 目标1：最后一张照片的轮廓  目标2：「许个愿吧」
+  const img = new Image();
+  img.src = PHOTOS[PHOTOS.length-1].src;
+  img.onload = ()=>{
+    const t1 = sampleToTargets((x,w,h)=>{
+      const iw=img.width, ih=img.height; const s=Math.min(w/iw,h/ih)*.95;
+      x.drawImage(img,(w-iw*s)/2,(h-ih*s)/2,iw*s,ih*s);
+    }, MORPH_N, .032);
+    const t2 = sampleToTargets((x,w,h)=>{
+      x.fillStyle='#fff'; x.font=`300 ${w*.2}px 'Noto Serif SC', serif`;
+      x.textAlign='center'; x.textBaseline='middle';
+      x.fillText('许个愿吧', w/2, h/2);
+    }, MORPH_N, .038);
+    morphPts.geometry.attributes.aT1.array.set(t1);
+    morphPts.geometry.attributes.aT2.array.set(t2);
+    morphPts.geometry.attributes.aT1.needsUpdate = true;
+    morphPts.geometry.attributes.aT2.needsUpdate = true;
+    morphPts.visible = true;
+    gsap.to(galaxy.material.uniforms.uDim,{ value:.03, duration:2 });
+    const tl = gsap.timeline();
+    tl.to(morphMat.uniforms.uP1,{ value:1, duration:3, ease:'power2.inOut', delay:.8 })
+      .to({},{ duration:1.6 })
+      .to(morphMat.uniforms.uP2,{ value:1, duration:2.6, ease:'power2.inOut' })
+      .to({},{ duration:2 })
+      .to(morphMat.uniforms.uFade,{ value:0, duration:1.8 })
+      .to(camera3.position,{ z:4.2, duration:3, ease:'power2.inOut' },'<')
+      .add(()=>{ morphPts.visible=false; enterWish(); });
+  };
+}
+function enterWish(){
+  scene='WISH';
+  document.getElementById('wish').style.display='flex';
+  gsap.to(galaxy.material.uniforms.uDim,{ value:.4, duration:3 });
+  wishBtn.classList.add('show');
+  wishBtn.textContent = '✨ 许下心愿';
+  hint(handMode?'双手指尖相碰 🤲 或点右下角「许下心愿」':'双击屏幕 / 点右下角「许下心愿」');
+}
+let wished=false;
+function triggerWish(){
+  if (wished) return; wished=true;
+  hideHint(); wishBtn.classList.remove('show');
+  document.getElementById('wishName').textContent = TO_NAME ? `致 ${TO_NAME}` : '致 爸爸';
+  const tl = gsap.timeline();
+  tl.to('#wishBig',{ opacity:1, duration:2.4, ease:'power2.out' })
+    .to('#wishName',{ opacity:1, duration:1.8 },'-=1.2')
+    .to('#wishBless',{ opacity:.9, duration:2 },'-=.8')
+    .add(()=> meteorShower(14), 0);
+  gsap.to(galaxy.material.uniforms.uSpread,{ value:1.25, duration:4, ease:'power2.out' });
+  if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if (!soundOn){ soundOn=true; soundBtn.textContent='♪ 声音 开'; }
+  playBirthday();
+}
+
+/* ================= 主循环 ================= */
+let prevT = 0;
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  const dt = Math.min(t - prevT, .05); prevT = t;
+  galaxy.material.uniforms.uTime.value = t;
+  morphMat.uniforms.uTime.value = t;
+  // 银河缓转
+  galaxy.rotation.y = t*.04;
+  // 手贴近屏幕 → 星星平滑变大
+  const uSize = galaxy.material.uniforms.uSize;
+  uSize.value += (targetStarSize - uSize.value) * .08;
+  // 环境流星：星河/时光章节每隔 3~7 秒随机划过
+  if (scene==='GALAXY' || scene==='TIME' || scene==='WISH'){
+    nextAmbientMeteor -= dt;
+    if (nextAmbientMeteor <= 0){
+      nextAmbientMeteor = 3 + Math.random()*4;
+      meteors.push({ x:Math.random()*innerWidth*.85+innerWidth*.1, y:-30,
+        vx:-(2.5+Math.random()*3), vy:5.5+Math.random()*4, life:1 });
+    }
+  }
+  // 相机呼吸
+  camera3.position.x = Math.sin(t*.12)*.12;
+  camera3.position.y = Math.cos(t*.1)*.08;
+  camera3.lookAt(0,0,0);
+  // 照片星呼吸 + hover 检测
+  if (scene==='TIME' && !polaroidShown){
+    let hovering=false;
+    photoStars.forEach(s=>{
+      const base = s.scale.x > .3 ? .7 : s.scale.x;
+      const pulse = 1 + Math.sin(t*2.2 + s.userData.phase)*.1;
+      s.scale.setScalar(base*pulse);
+    });
+    if (cursor.active){
+      const ns = nearestStar(cursor.x, cursor.y);
+      if (ns && ns.dist<150){
+        hovering=true;
+        ns.star.scale.setScalar(.95 + Math.sin(t*8)*.08);
+        // 指尖停留 0.55s 展开
+        if (!ns.star.userData.hoverT) ns.star.userData.hoverT=t;
+        else if (t - ns.star.userData.hoverT > .55){
+          ns.star.userData.hoverT=null;
+          openPolaroid(ns.star.userData.index);
+        }
+      } else photoStars.forEach(s=> s.userData.hoverT=null);
+    }
+    cursorEl.classList.toggle('hovering', hovering);
+  } else cursorEl.classList.remove('hovering');
+  // 照片星年份标注跟随
+  const showLabels = scene==='TIME' && !polaroidShown;
+  photoStars.forEach(s=>{
+    const lb = s.userData.label;
+    if (!lb) return;
+    if (!showLabels || s.material.opacity < .2){ lb.style.opacity=0; return; }
+    const v = s.position.clone().project(camera3);
+    lb.style.left = ((v.x+1)/2*innerWidth) + 'px';
+    lb.style.top  = ((1-v.y)/2*innerHeight + 34) + 'px';
+    lb.style.opacity = .9;
+  });
+  drawFx(dt);
+  renderer.render(glScene, camera3);
+}
+animate();
+
+addEventListener('resize', ()=>{
+  camera3.aspect = innerWidth/innerHeight;
+  camera3.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  sizeFx();
+});
+
+/* ================= 启动 ================= */
+initHands();          // 尝试手势，失败自动鼠标降级
+playIntro();
+</script>
+</body>
+</html>
