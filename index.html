@@ -110,6 +110,18 @@
 
   #fallbackTip { position:fixed; top:20px; left:20px; z-index:30; font-size:12px;
     color:#7d7690; letter-spacing:.15em; display:none; max-width:260px; line-height:1.9; }
+
+  /* ---------- 手机适配 ---------- */
+  @media (max-width:768px){
+    .line { letter-spacing:.3em; }
+    #camWrap { width:96px; }
+    .polaroid img { width:min(74vw,340px); }
+    .polaroid .poem { font-size:14px; bottom:-52px; letter-spacing:.2em; }
+    .btn { padding:10px 14px 10px 16px; font-size:13px; }
+    #wishBtn { bottom:150px; }
+    #fallbackTip { max-width:200px; font-size:11px; }
+    #hint { white-space:normal; width:86vw; text-align:center; line-height:1.8; }
+  }
 </style>
 </head>
 <body>
@@ -142,7 +154,7 @@
 <div id="polaroid-layer"></div>
 
 <div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camTag">手势已连接</div></div>
-<div id="fallbackTip">未检测到摄像头，已切换鼠标模式：<br>移动 = 指尖星光 · 点击 = 炸开/聚拢 · 滚轮或 ←→ = 翻照片 · 双击 = 许愿</div>
+<div id="fallbackTip">未检测到摄像头，已切换触摸模式：<br>手指拖动 = 指尖星光 · 轻点 = 炸开/聚拢 · 左右滑 = 翻照片 · 上下滑 = 星光大小 · 双击 = 许愿</div>
 
 <button class="btn" id="soundBtn">♪ 声音 关</button>
 <button class="btn" id="nextBtn">继续 ↓</button>
@@ -172,18 +184,19 @@ const PHOTOS = [
 ];
 
 let scene = 'INTRO';   // INTRO | GALAXY | TIME | MORPH | WISH
+const IS_MOBILE = /Android|iPhone|iPad|HarmonyOS/i.test(navigator.userAgent) || innerWidth < 768;
 const clock = new THREE.Clock();
 
 /* ================= 渲染器 / 场景 ================= */
-const renderer = new THREE.WebGLRenderer({ canvas:document.getElementById('gl'), antialias:true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas:document.getElementById('gl'), antialias:!IS_MOBILE });
+renderer.setPixelRatio(Math.min(devicePixelRatio, IS_MOBILE ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 const glScene = new THREE.Scene();
 const camera3 = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 100);
 camera3.position.set(0, 0, 7);
 
 /* ================= 银河粒子 ================= */
-const GALAXY_N = 30000;
+const GALAXY_N = IS_MOBILE ? 16000 : 30000;
 const galaxy = (() => {
   const pos = new Float32Array(GALAXY_N*3);
   const col = new Float32Array(GALAXY_N*3);
@@ -292,7 +305,7 @@ const STAR_POS = [
 }
 
 /* ================= 转场粒子（MORPH） ================= */
-const MORPH_N = 12000;
+const MORPH_N = IS_MOBILE ? 7000 : 12000;
 let morphPts, morphMat;
 function buildMorph(){
   const g = new THREE.BufferGeometry();
@@ -545,7 +558,7 @@ function onHandResults(res){
 async function initHands(){
   try{
     const hands = new Hands({ locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}` });
-    hands.setOptions({ maxNumHands:2, modelComplexity:1, minDetectionConfidence:.6, minTrackingConfidence:.5 });
+    hands.setOptions({ maxNumHands:2, modelComplexity:IS_MOBILE?0:1, minDetectionConfidence:.6, minTrackingConfidence:.5 });
     hands.onResults(onHandResults);
     const video = document.getElementById('cam');
     const cam = new Camera(video, {
@@ -557,7 +570,9 @@ async function initHands(){
     document.getElementById('camWrap').classList.add('on');
   }catch(e){
     console.warn('camera unavailable, mouse fallback', e);
-    document.getElementById('fallbackTip').style.display='block';
+    const tip = document.getElementById('fallbackTip');
+    tip.style.display='block';
+    gsap.to(tip,{ opacity:0, duration:2, delay:8, onComplete:()=>tip.style.display='none' });
   }
 }
 
@@ -569,6 +584,45 @@ addEventListener('mousemove', e=>{
   cursorEl.style.left=cursor.x+'px'; cursorEl.style.top=cursor.y+'px';
   if (scene==='GALAXY'||scene==='TIME') for(let i=0;i<2;i++) addSpark(cursor.x,cursor.y);
 });
+/* ---- 触摸降级（手机无摄像头/拒绝授权时） ---- */
+let lastTap = 0;
+addEventListener('touchstart', e=>{
+  if (handMode) return;
+  const t = e.touches[0];
+  cursor.x=t.clientX; cursor.y=t.clientY; cursor.active=true;
+  cursorEl.style.opacity=1;
+  cursorEl.style.left=cursor.x+'px'; cursorEl.style.top=cursor.y+'px';
+  const now = performance.now();
+  if (e.target.closest('.btn')) return;
+  if (now - lastTap < 350){   // 双击
+    if (scene==='TIME' && allPhotosSeen()) startMorph();
+    else if (scene==='WISH') triggerWish();
+  } else if (scene==='TIME' && !polaroidShown){
+    const s = nearestStar(cursor.x, cursor.y);
+    if (s && s.dist<150) openPolaroid(s.star.userData.index);
+  } else if (scene==='GALAXY'){
+    mouseToggle=!mouseToggle;
+    gsap.to(galaxy.material.uniforms.uSpread,{ value:mouseToggle?1.7:1, duration:2, ease:'power2.out' });
+    gsap.to(galaxy.material.uniforms.uGather,{ value:mouseToggle?0:1, duration:2, ease:'power2.inOut' });
+  }
+  lastTap = now;
+}, { passive:true });
+let touchStartX = 0, touchStartY = 0;
+addEventListener('touchstart', e=>{ touchStartX=e.touches[0].clientX; touchStartY=e.touches[0].clientY; }, { passive:true });
+addEventListener('touchmove', e=>{
+  if (handMode) return;
+  const t = e.touches[0];
+  const dx = t.clientX - touchStartX, dy = t.clientY - touchStartY;
+  touchStartX = t.clientX; touchStartY = t.clientY;
+  cursor.x=t.clientX; cursor.y=t.clientY; cursor.active=true;
+  cursorEl.style.left=cursor.x+'px'; cursorEl.style.top=cursor.y+'px';
+  if (scene==='GALAXY'||scene==='TIME') for(let i=0;i<2;i++) addSpark(cursor.x,cursor.y);
+  // 时光章：左右滑翻照片；星河章：上下滑缩放星光
+  if (scene==='TIME' && polaroidShown && Math.abs(dx)>18){ nextPhoto(dx>0?1:-1); }
+  else if (scene==='GALAXY' && Math.abs(dy)>6)
+    targetStarSize = Math.min(2.4, Math.max(.6, targetStarSize + (dy<0?.06:-.06)));
+}, { passive:true });
+addEventListener('touchend', ()=>{ if (!handMode) cursorEl.style.opacity=0; }, { passive:true });
 let mouseToggle=false;
 addEventListener('click', e=>{
   if (handMode || e.target.closest('.btn')) return;
@@ -644,7 +698,7 @@ function openPolaroid(i, dir=0){
     wishBtn.classList.add('show');
     setTimeout(()=> hint(handMode?'双手指尖相碰 🤲 或点右下角「许愿」':'双击屏幕 / 点右下角「许愿」'), 1200);
   } else {
-    setTimeout(()=> hint(handMode?'左右挥手 · 翻一页星光':'滚轮 / ← → · 翻一页星光'), 1400);
+    setTimeout(()=> hint(handMode?'左右挥手 · 翻一页星光':(IS_MOBILE?'左右滑动 · 翻一页星光':'滚轮 / ← → · 翻一页星光')), 1400);
   }
 }
 function nextPhoto(dir){
@@ -690,7 +744,7 @@ function enterGalaxy(){
   scene='GALAXY';
   chapter('第一章 · 星河');
   gsap.fromTo(galaxy.material.uniforms.uDim,{value:0},{ value:1, duration:3 });
-  hint(handMode?'伸出手指点亮星空 · 手贴近屏幕星星变大':'移动鼠标点亮星空 · 滚轮缩放星光');
+  hint(handMode?'伸出手指点亮星空 · 手贴近屏幕星星变大':(IS_MOBILE?'手指拖动点亮星空 · 上下滑缩放星光 · 轻点切换效果':'移动鼠标点亮星空 · 滚轮缩放星光'));
   nextBtn.classList.add('show');
   nextBtn.textContent='进入时光 →';
 }
